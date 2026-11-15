@@ -57,15 +57,7 @@ def main():
             tex_node.bands_direction = rng.choice(['X', 'Y'])
         if rng.choice([True, False]):
             tex_coords = nodes.new(type='ShaderNodeTexCoord')
-            uv_offset = nodes.new(type='ShaderNodeVectorMath')
-            uv_offset.operation = 'ADD'
-            uv_offset.inputs[1].default_value = (
-                rng.uniform(0.0, 1.0),
-                rng.uniform(0.0, 1.0),
-                0.0,
-            )
-            links.new(tex_coords.outputs['UV'], uv_offset.inputs[0])
-            links.new(uv_offset.outputs['Vector'], tex_node.inputs['Vector'])
+            links.new(tex_coords.outputs['UV'], tex_node.inputs['Vector'])
         math_node = nodes.new(type='ShaderNodeMath')
         math_node.operation = 'GREATER_THAN'
         math_node.inputs[1].default_value = 0.5
@@ -201,6 +193,36 @@ def main():
             
             # Connect final mix to principled BSDF
             links.new(final_mix.outputs['Color'], principled_node.inputs['Base Color'])
+
+    if not args.room_only:
+        for obj in bpy.data.objects:
+            if not obj.name.startswith("Object_"):
+                continue
+            mat = obj.active_material
+            if not mat or not mat.use_nodes:
+                continue
+            nodes = mat.node_tree.nodes
+            links = mat.node_tree.links
+            if not any(node.type == 'TEX_BRICK' for node in nodes):
+                continue
+            for node in list(nodes):
+                if node.type == 'TEX_COORD':
+                    uv_output = node.outputs.get('UV')
+                    if not uv_output:
+                        continue
+                    uv_links = [l for l in links if l.from_socket == uv_output]
+                    for link in list(uv_links):
+                        to_socket = link.to_socket
+                        links.remove(link)
+                        math_node = nodes.new(type='ShaderNodeVectorMath')
+                        math_node.operation = 'ADD'
+                        math_node.inputs[1].default_value = (
+                            rng.random(),
+                            rng.random(),
+                            rng.random(),
+                        )
+                        links.new(node.outputs['UV'], math_node.inputs[0])
+                        links.new(math_node.outputs['Vector'], to_socket)
 
     bpy.ops.wm.save_as_mainfile(filepath=args.output)
 

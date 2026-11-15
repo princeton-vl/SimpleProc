@@ -38,31 +38,16 @@ def main():
         v = rng.uniform(0.0, args.max_v)
         return hsv_to_rgb(h, s, v)
 
-    for obj in bpy.data.objects:
-        collections = [col.name for col in obj.users_collection]
-        if "GrassSources" in collections:
-            continue
-
-        if args.room_only:
-            if not obj.name.startswith("plane"):
-                continue
-        else:
-            if (
-                not obj.name.startswith("Object_")
-                and not obj.name.startswith("loft_nurbs")
-                and not obj.name.startswith("Ground")
-                and not obj.name.startswith("plane")
-            ):
-                continue
-
-        obj.data.materials.clear()
-
-        mat = bpy.data.materials.new(name=f"RandomNaturalMaterial_{obj.name}")
+    def build_random_natural_material(mat_name):
+        existing = bpy.data.materials.get(mat_name)
+        if existing is not None:
+            bpy.data.materials.remove(existing)
+        mat = bpy.data.materials.new(name=mat_name)
         mat.use_nodes = True
         nodes = mat.node_tree.nodes
         links = mat.node_tree.links
 
-        for node in nodes:
+        for node in list(nodes):
             nodes.remove(node)
 
         output_node = nodes.new(type='ShaderNodeOutputMaterial')
@@ -111,17 +96,34 @@ def main():
         if noise_type != "pure":
             if rng.choice([True, False]):
                 tex_coords = nodes.new(type='ShaderNodeTexCoord')
-                uv_offset = nodes.new(type='ShaderNodeVectorMath')
-                uv_offset.operation = 'ADD'
-                uv_offset.inputs[1].default_value = (
-                    rng.uniform(0.0, 1.0),
-                    rng.uniform(0.0, 1.0),
-                    0.0,
-                )
-                links.new(tex_coords.outputs['UV'], uv_offset.inputs[0])
-                links.new(uv_offset.outputs['Vector'], tex_node.inputs['Vector'])
+                links.new(tex_coords.outputs['UV'], tex_node.inputs['Vector'])
 
+        return mat
+
+    for obj in bpy.data.objects:
+        collections = [col.name for col in obj.users_collection]
+        if "GrassSources" in collections:
+            continue
+
+        if args.room_only:
+            if not obj.name.startswith("plane"):
+                continue
+        else:
+            if (
+                not obj.name.startswith("Object_")
+                and not obj.name.startswith("loft_nurbs")
+                and not obj.name.startswith("Ground")
+                and not obj.name.startswith("plane")
+            ):
+                continue
+
+        obj.data.materials.clear()
+        mat = build_random_natural_material(f"RandomNaturalMaterial_{obj.name}")
         obj.data.materials.append(mat)
+
+    if not args.room_only and "RandomNaturalMaterial_loft_nurbs" not in bpy.data.materials:
+        grass_mat = build_random_natural_material("RandomNaturalMaterial_loft_nurbs")
+        grass_mat.use_fake_user = True
 
     bpy.ops.wm.save_as_mainfile(filepath=args.output)
 

@@ -101,7 +101,7 @@ def main():
         node1 = translate_node
         node_set_mat = node_group.nodes.new("GeometryNodeSetMaterial")
         node_group.links.new(node1.outputs[0], node_set_mat.inputs[0])
-        node_set_mat.inputs[2].default_value = bpy.data.materials["RandomNaturalMaterial_Object_0"]
+        node_set_mat.inputs[2].default_value = bpy.data.materials["RandomNaturalMaterial_loft_nurbs"]
         node_group.links.new(node_set_mat.outputs[0], node_group.nodes["Group Output"].inputs[0])
         scatter_mod["Socket_2"] *= 10
 

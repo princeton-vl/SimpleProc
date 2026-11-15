@@ -41,6 +41,10 @@ def random_location_from_first_n_bbox(n_base: int, rng):
         if obj is None:
             continue
         points.extend([obj.matrix_world @ Vector(corner) for corner in obj.bound_box])
+    for camera_id in range(8):
+        cam = bpy.data.objects.get(f"camrig.{camera_id}")
+        if cam is not None:
+            points.append(cam.location)
 
     if not points:
         return None
@@ -55,6 +59,9 @@ def random_location_from_first_n_bbox(n_base: int, rng):
         max(p.y for p in points),
         max(p.z for p in points),
     ))
+    max_corner.z = max(max_corner.z, 10.5)
+    max_corner += Vector((0.5, 0.5, 0.5))
+    min_corner -= Vector((0.5, 0.5, 0.5))
     return Vector((
         rng.uniform(min_corner.x, max_corner.x),
         rng.uniform(min_corner.y, max_corner.y),
@@ -94,9 +101,9 @@ def main():
     parser.add_argument("--output", required=True, help="Output .blend file")
     parser.add_argument("--seed", type=int, default=0, help="Random seed for reproducibility")
     parser.add_argument('--n_objects', type=int, default=8)
-    parser.add_argument("--child_density", type=int, default=40)
+    parser.add_argument("--child_density", type=int, default=20)
     parser.add_argument("--min_child_scale", type=float, default=0.2)
-    parser.add_argument("--max_child_scale", type=float, default=0.8)
+    parser.add_argument("--max_child_scale", type=float, default=0.4)
     args = init.parse_args_blender(parser)
 
     rng = feature_rng_from_file(seed=args.seed)
@@ -168,18 +175,11 @@ def main():
                         location = Vector((0, 0, 0))
                         break
         else:
-            attach_object = bpy.data.objects[f"Object_{attach_object_id[i]}"]
-            mesh = attach_object.data
-            if rng.rand() < 0.5:
-                random_index = rng.randint(0, len(mesh.vertices) - 1)
-                v = mesh.vertices[random_index]
-                location = attach_object.matrix_world @ v.co
-            else:
-                location = random_location_from_first_n_bbox(args.n_objects, rng)
-                if location is None:
-                    raise RuntimeError(
-                        f"Failed to sample bbox location from first {args.n_objects} objects"
-                    )
+            location = random_location_from_first_n_bbox(args.n_objects, rng)
+            if location is None:
+                raise RuntimeError(
+                    f"Failed to sample bbox location from first {args.n_objects} objects"
+                )
             target_max_dim = max_dim_dict[attach_object_id[i]] * rng.uniform(args.min_child_scale, args.max_child_scale)
         max_dim_dict[i] = target_max_dim
         if rng.randint(2) == 0:
